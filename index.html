@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classroom TV Wheel</title>
+<style>
+    /* TV Optimized Base Setup */
+    :root {
+        --bg-color: #0B625B; /* Teal from image */
+        --primary-accent: #F28C00; /* Orange from image */
+        --secondary-accent: #FDB913; /* Yellow from image */
+        --text-dark: #0B625B; /* Teal used for text on light backgrounds */
+    }
+
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        margin: 0;
+        height: 100vh; 
+        width: 100vw;
+        background-color: var(--bg-color);
+        background-image: radial-gradient(circle at center, #0F7A73 0%, #06403A 100%);
+        overflow: hidden; 
+        user-select: none;
+        position: relative;
+    }
+
+    /* Corner Categories (Standard Rectangles) */
+    .corner-cat {
+        position: absolute;
+        width: 18vw; 
+        height: 18vh;
+        background: #FFFFFF;
+        border: 6px solid var(--primary-accent);
+        border-radius: 12px;
+        box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        cursor: pointer;
+        transition: transform 0.2s, background 0.2s;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .corner-cat.active {
+        background: var(--primary-accent);
+        transform: scale(1.05);
+        box-shadow: 0 15px 30px rgba(242, 140, 0, 0.5);
+    }
+    
+    .corner-cat:hover { transform: scale(1.02); }
+
+    .cat-text {
+        font-size: 2.2vw;
+        font-weight: 900;
+        color: var(--text-dark);
+        text-transform: uppercase;
+        width: 100%;
+        text-align: center;
+        z-index: 5;
+        outline: none;
+        padding: 0 1vw;
+        box-sizing: border-box;
+    }
+    
+    .corner-cat.active .cat-text { color: #FFFFFF; }
+
+    /* Corner Placements */
+    .tl { top: 3vh; left: 2vw; }
+    .tr { top: 3vh; right: 2vw; }
+    .bl { bottom: 3vh; left: 2vw; }
+    .br { bottom: 3vh; right: 2vw; }
+
+    /* Side Links */
+    .side-link-container {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        display: flex;
+        flex-direction: column;
+        gap: 2vh;
+        z-index: 15;
+        width: 12vw;
+    }
+    .left-links { left: 2vw; }
+    .right-links { right: 2vw; }
+
+    .side-link {
+        padding: 1.5vh 1vw;
+        background: #FFFFFF;
+        border: 4px solid var(--primary-accent);
+        border-radius: 8px;
+        color: var(--text-dark);
+        font-weight: 900;
+        font-size: 1.1rem;
+        text-align: center;
+        text-transform: uppercase;
+        cursor: pointer;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        transition: all 0.2s;
+        text-decoration: none;
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .side-link:hover {
+        background: var(--primary-accent);
+        color: #FFFFFF;
+        transform: scale(1.05);
+    }
+
+    /* Center Wheel Container */
+    .wheel-container {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 75vh;
+        height: 75vh;
+        border-radius: 50%;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.5), 0 0 0 12px #FFFFFF, 0 0 0 18px var(--primary-accent);
+        background: #111;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    #wheelCanvas {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+    }
+
+    /* Central Spin Button */
+    .spin-btn-container {
+        position: absolute;
+        top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 30;
+    }
+
+    .spin-btn {
+        background: #FFFFFF;
+        border: 6px solid var(--primary-accent);
+        border-radius: 50%;
+        width: 15vh;
+        height: 15vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 900;
+        font-size: 2.5rem;
+        color: var(--text-dark);
+        cursor: pointer;
+        box-shadow: 0 10px 0 #C77300, 0 15px 25px rgba(0,0,0,0.5);
+        transition: all 0.1s;
+        text-transform: uppercase;
+    }
+    
+    .spin-btn:active { 
+        transform: translateY(10px); 
+        box-shadow: 0 0 0 #C77300, 0 5px 10px rgba(0,0,0,0.5);
+    }
+    .spin-btn:disabled { 
+        filter: grayscale(0.8); 
+        cursor: not-allowed; 
+        transform: translateY(10px);
+        box-shadow: 0 0 0 #C77300;
+    }
+
+    /* The Pointer (Triangle at Top) */
+    .wheel-pointer {
+        position: absolute;
+        top: -30px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 0;
+        height: 0;
+        border-left: 20px solid transparent;
+        border-right: 20px solid transparent;
+        border-top: 45px solid #FFFFFF;
+        z-index: 25;
+        filter: drop-shadow(0 5px 5px rgba(0,0,0,0.5));
+    }
+
+    /* Bottom Controls - Tiny and Dimmed */
+    .bottom-controls {
+        position: absolute;
+        bottom: 1.5vh; 
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 1vw; 
+        z-index: 20;
+        padding: 0 2vw;
+        box-sizing: border-box;
+    }
+
+    .control-btn {
+        border: 1px solid rgba(255, 255, 255, 0.4); 
+        padding: 0.6vh 1vw; 
+        font-weight: 600; 
+        font-size: 0.8rem; 
+        border-radius: 4px; 
+        text-align: center;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.6); 
+        cursor: pointer;
+        background: rgba(0, 0, 0, 0.15); 
+        transition: all 0.2s;
+        white-space: nowrap;
+    }
+    
+    .control-btn:hover { 
+        background: rgba(255, 255, 255, 0.2); 
+        color: #FFFFFF;
+        border-color: #FFFFFF;
+        transform: translateY(-1px); 
+    }
+    .control-btn:active { transform: translateY(1px); }
+
+    /* Modals */
+    .modal-overlay {
+        position: fixed;
+        top: 0; left: 0; width: 100vw; height: 100vh;
+        background: rgba(0,0,0,0.85);
+        display: none; 
+        justify-content: center;
+        align-items: center;
+        z-index: 100;
+        backdrop-filter: blur(5px);
+    }
+
+    .modal-box {
+        background: linear-gradient(135deg, var(--secondary-accent) 0%, var(--primary-accent) 100%);
+        padding: 6vh 5vw;
+        border-radius: 24px;
+        text-align: center;
+        border: 8px solid #FFFFFF;
+        max-width: 800px;
+        width: 90%;
+        box-shadow: 0 30px 60px rgba(0,0,0,0.5);
+    }
+
+    .modal-title { font-size: 5rem; font-weight: 900; color: #111; margin-bottom: 5vh; text-transform: uppercase; }
+    .modal-subtitle { font-size: 2rem; color: #333; margin-bottom: 5vh; font-weight: bold; }
+    .modal-buttons { display: flex; gap: 2vw; justify-content: center; }
+
+    .btn-accept, .btn-skip {
+        border: 4px solid var(--text-dark); padding: 2vh 3vw; font-size: 2rem; font-weight: 900; border-radius: 12px; cursor: pointer; transition: transform 0.1s;
+    }
+    .btn-accept { background: var(--text-dark); color: #FFFFFF; }
+    .btn-skip { background: #FFFFFF; color: var(--text-dark); }
+    .btn-accept:active, .btn-skip:active { transform: scale(0.95); }
+
+    /* Roster/Category Input Modals */
+    #roster-modal .modal-box, #categories-modal .modal-box { background: #FFF; border-color: var(--primary-accent); padding: 4vh 4vw;}
+    #roster-textarea { width: 100%; height: 25vh; font-size: 1.5rem; padding: 1vw; margin-bottom: 2vh; box-sizing: border-box; }
+    .cat-input { width: 80%; font-size: 1.5rem; padding: 1vh 1vw; border: 2px solid var(--primary-accent); border-radius: 6px; text-align: center; color: var(--text-dark); font-weight: bold; margin-bottom: 1vh; }
+
+    /* Dialog Modal (Custom Alert/Confirm for iFrame safety) */
+    #dialog-modal .modal-box { background: #FFF; border-color: var(--primary-accent); max-width: 500px; padding: 4vh 4vw; }
+    #dialog-msg { font-size: 1.5rem; font-weight: bold; color: var(--text-dark); margin-bottom: 4vh; }
+    #dialog-modal .btn-accept { background: var(--primary-accent); color: white; border: none; font-size: 1.5rem; padding: 1.5vh 2.5vw;}
+    #dialog-modal .btn-skip { background: #555; color: white; border: none; font-size: 1.5rem; padding: 1.5vh 2.5vw;}
+
+</style>
+</head>
+<body>
+
+    <!-- 4 Corner Categories -->
+    <div class="corner-cat tl" id="cat-0" onclick="selectCategory(0)">
+        <div class="cat-text">Cat 1</div>
+    </div>
+    <div class="corner-cat tr" id="cat-1" onclick="selectCategory(1)">
+        <div class="cat-text">Cat 2</div>
+    </div>
+    <div class="corner-cat bl" id="cat-2" onclick="selectCategory(2)">
+        <div class="cat-text">Cat 3</div>
+    </div>
+    <div class="corner-cat br" id="cat-3" onclick="selectCategory(3)">
+        <div class="cat-text">Cat 4</div>
+    </div>
+
+    <!-- Side Links -->
+    <div class="side-link-container left-links" id="left-links-container"></div>
+    <div class="side-link-container right-links" id="right-links-container"></div>
+
+    <!-- Center Wheel -->
+    <div class="wheel-container">
+        <div class="wheel-pointer"></div>
+        <canvas id="wheelCanvas" width="800" height="800"></canvas>
+    </div>
+
+    <!-- Spin Button Overlay -->
+    <div class="spin-btn-container">
+        <button class="spin-btn" id="spin-btn" onclick="spin()">SPIN</button>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div class="bottom-controls">
+        <button class="control-btn" onclick="resetCurrentCategory()">Reset List</button>
+        <button class="control-btn" onclick="openCategoriesModal()">Edit Categories</button>
+        <button class="control-btn" onclick="openLinksModal()">Edit Links</button>
+        <button class="control-btn" onclick="openRosterModal()">Edit Roster</button>
+    </div>
+
+    <!-- Winner Modal -->
+    <div class="modal-overlay" id="winner-modal">
+        <div class="modal-box">
+            <div class="modal-title" id="winner-name">Name</div>
+            <div class="modal-buttons">
+                <button class="btn-accept" onclick="acceptWinner()">Accept Job</button>
+                <button class="btn-skip" onclick="skipWinner()">Skip (Absent)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Roster Modal -->
+    <div class="modal-overlay" id="roster-modal">
+        <div class="modal-box">
+            <div style="font-size: 2.5rem; font-weight: 900; margin-bottom: 1vh; color: var(--text-dark);">Master Class List</div>
+            <p style="font-size: 1.2rem; margin-bottom: 2vh; color: #555;">Enter names separated by commas or new lines.</p>
+            <textarea id="roster-textarea"></textarea>
+            <div class="modal-buttons">
+                <button class="btn-accept" style="background:var(--text-dark); color:white; border:none;" onclick="saveRoster()">Save Roster</button>
+                <button class="btn-skip" style="background:#555; color:white; border:none;" onclick="closeRosterModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Edit Categories Modal -->
+    <div class="modal-overlay" id="categories-modal">
+        <div class="modal-box">
+            <div style="font-size: 2.5rem; font-weight: 900; margin-bottom: 3vh; color: var(--text-dark);">Edit Categories</div>
+            <div style="display: flex; flex-direction: column; align-items: center; margin-bottom: 2vh;">
+                <input type="text" id="cat-input-0" class="cat-input" placeholder="Top Left Category" />
+                <input type="text" id="cat-input-1" class="cat-input" placeholder="Top Right Category" />
+                <input type="text" id="cat-input-2" class="cat-input" placeholder="Bottom Left Category" />
+                <input type="text" id="cat-input-3" class="cat-input" placeholder="Bottom Right Category" />
+            </div>
+            <div class="modal-buttons">
+                <button class="btn-accept" style="background:var(--text-dark); color:white; border:none;" onclick="saveCategoriesFromModal()">Save</button>
+                <button class="btn-skip" style="background:#555; color:white; border:none;" onclick="closeCategoriesModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Links Modal -->
+    <div class="modal-overlay" id="links-modal">
+        <div class="modal-box" style="max-width: 900px;">
+            <div style="font-size: 2.5rem; font-weight: 900; margin-bottom: 3vh; color: var(--text-dark);">Edit Side Links</div>
+            <div style="display: flex; flex-direction: column; align-items: center; margin-bottom: 2vh; gap: 1.5vh; width: 100%;">
+                <div style="display: flex; gap: 1vw; width: 90%; justify-content: center;">
+                    <input type="text" id="link-name-0" class="cat-input" style="width: 30%; margin:0;" placeholder="Name (Left 1)" />
+                    <input type="text" id="link-url-0" class="cat-input" style="width: 60%; margin:0;" placeholder="URL (e.g., google.com)" />
+                </div>
+                <div style="display: flex; gap: 1vw; width: 90%; justify-content: center;">
+                    <input type="text" id="link-name-1" class="cat-input" style="width: 30%; margin:0;" placeholder="Name (Left 2)" />
+                    <input type="text" id="link-url-1" class="cat-input" style="width: 60%; margin:0;" placeholder="URL" />
+                </div>
+                <div style="display: flex; gap: 1vw; width: 90%; justify-content: center;">
+                    <input type="text" id="link-name-2" class="cat-input" style="width: 30%; margin:0;" placeholder="Name (Right 1)" />
+                    <input type="text" id="link-url-2" class="cat-input" style="width: 60%; margin:0;" placeholder="URL" />
+                </div>
+                <div style="display: flex; gap: 1vw; width: 90%; justify-content: center;">
+                    <input type="text" id="link-name-3" class="cat-input" style="width: 30%; margin:0;" placeholder="Name (Right 2)" />
+                    <input type="text" id="link-url-3" class="cat-input" style="width: 60%; margin:0;" placeholder="URL" />
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button class="btn-accept" style="background:var(--text-dark); color:white; border:none;" onclick="saveLinksFromModal()">Save</button>
+                <button class="btn-skip" style="background:#555; color:white; border:none;" onclick="closeLinksModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Dialog Modal (Replaces default alerts/confirms) -->
+    <div class="modal-overlay" id="dialog-modal">
+        <div class="modal-box">
+            <div id="dialog-msg">Message</div>
+            <div class="modal-buttons" id="dialog-buttons"></div>
+        </div>
+    </div>
+
+<script>
+    // --- Safe Storage Wrapper (Prevents iframe crashing) ---
+    const safeStorage = {
+        get: function(key) {
+            try { return localStorage.getItem(key); } 
+            catch(e) { return null; }
+        },
+        set: function(key, val) {
+            try { localStorage.setItem(key, val); } 
+            catch(e) { console.warn('Storage blocked in preview mode'); }
+        }
+    };
+
+    // --- State ---
+    const defaultRoster = ["Emma", "Liam", "Olivia", "Noah", "Ava", "William", "Sophia", "James", "Isabella", "Benjamin", "Mia", "Elijah"];
+    let masterRoster = [];
+    let categories = []; 
+    
+    let sideLinks = [];
+    const defaultSideLinks = [
+        { name: "Link 1", url: "" },
+        { name: "Link 2", url: "" },
+        { name: "Link 3", url: "" },
+        { name: "Link 4", url: "" }
+    ];
+
+    let activeCategoryIndex = 0;
+    let isSpinning = false;
+    let currentWinner = null;
+    let currentRotation = 0;
+
+    // --- Initialization ---
+    function init() {
+        const savedRoster = safeStorage.get('masterRosterWheel');
+        masterRoster = savedRoster ? JSON.parse(savedRoster) : [...defaultRoster];
+
+        const savedCategories = safeStorage.get('categoriesWheel');
+        if (savedCategories) {
+            categories = JSON.parse(savedCategories);
+        } else {
+            categories = [
+                { name: "Line Leader", pool: [...masterRoster] },
+                { name: "Door Holder", pool: [...masterRoster] },
+                { name: "Tech Helper", pool: [...masterRoster] },
+                { name: "Messenger", pool: [...masterRoster] }
+            ];
+        }
+
+        const savedSideLinks = safeStorage.get('sideLinksWheel');
+        sideLinks = savedSideLinks ? JSON.parse(savedSideLinks) : [...defaultSideLinks];
+        renderSideLinks();
+
+        updateCategoryUI();
+        selectCategory(0);
+        
+        window.addEventListener('resize', drawWheel);
+    }
+
+    // --- Side Links Logic ---
+    function renderSideLinks() {
+        const leftContainer = document.getElementById('left-links-container');
+        const rightContainer = document.getElementById('right-links-container');
+        leftContainer.innerHTML = '';
+        rightContainer.innerHTML = '';
+
+        sideLinks.forEach((link, index) => {
+            if (!link.name) return; // Hide it if name is left completely empty
+            
+            const a = document.createElement('a');
+            a.className = 'side-link';
+            a.innerText = link.name;
+            
+            if (link.url) {
+                let finalUrl = link.url;
+                if (!finalUrl.startsWith('http://') && !finalUrl.startsWith('https://')) {
+                    finalUrl = 'https://' + finalUrl;
+                }
+                a.href = finalUrl;
+                a.target = '_blank';
+            } else {
+                a.href = '#';
+                a.onclick = (e) => e.preventDefault();
+            }
+
+            if (index < 2) {
+                leftContainer.appendChild(a);
+            } else {
+                rightContainer.appendChild(a);
+            }
+        });
+    }
+
+    // --- Category Logic ---
+    function updateCategoryUI() {
+        for(let i=0; i<4; i++) {
+            const box = document.getElementById(`cat-${i}`);
+            const textEl = box.querySelector('.cat-text');
+            textEl.innerText = categories[i].name;
+        }
+    }
+
+    function selectCategory(index) {
+        if(isSpinning) return;
+        activeCategoryIndex = index;
+        
+        for(let i=0; i<4; i++) {
+            document.getElementById(`cat-${i}`).classList.remove('active');
+        }
+        document.getElementById(`cat-${index}`).classList.add('active');
+        
+        drawWheel();
+    }
+
+    // --- Wheel Drawing Logic ---
+    function drawWheel() {
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const pool = categories[activeCategoryIndex].pool;
+        
+        const size = 800; 
+        canvas.width = size;
+        canvas.height = size;
+        
+        const cx = size / 2;
+        const cy = size / 2;
+        const r = size / 2;
+
+        ctx.clearRect(0, 0, size, size);
+
+        if (pool.length === 0) {
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI); ctx.fillStyle = '#222'; ctx.fill();
+            ctx.fillStyle = '#FDB913'; ctx.font = 'bold 40px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('LIST EMPTY', cx, cy - 80);
+            return;
+        }
+
+        const arc = (2 * Math.PI) / pool.length;
+
+        for (let i = 0; i < pool.length; i++) {
+            const angle = i * arc;
+            
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, r, angle - arc/2, angle + arc/2);
+            ctx.fillStyle = i % 2 === 0 ? '#FDB913' : '#F28C00';
+            ctx.fill();
+            
+            ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4; ctx.stroke();
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(angle);
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#0B625B'; /* Dark Teal text for visibility */
+            
+            /* Reduced max size from 45 to 38 and scaling factor from 0.5 to 0.42 */
+            let fontSize = Math.max(14, Math.min(38, (r * arc) * 0.42));
+            ctx.font = `900 ${fontSize}px 'Segoe UI', sans-serif`;
+            ctx.fillText(pool[i].toUpperCase(), r - 30, 0, r * 0.55);
+            ctx.restore();
+        }
+    }
+
+    // --- Spinning Math & Animation ---
+    function spin() {
+        const pool = categories[activeCategoryIndex].pool;
+        if (pool.length === 0 || isSpinning) return;
+        
+        isSpinning = true;
+        document.getElementById('spin-btn').disabled = true;
+
+        const winnerIndex = Math.floor(Math.random() * pool.length);
+        currentWinner = pool[winnerIndex];
+
+        const arcDeg = 360 / pool.length;
+        const currentPosFromTop = 90 + (winnerIndex * arcDeg);
+        const targetRemainder = 360 - currentPosFromTop;
+        const currentRemainder = currentRotation % 360;
+        
+        let rotDiff = targetRemainder - currentRemainder;
+        if (rotDiff < 0) rotDiff += 360; 
+        
+        const spins = 6; 
+        const maxOffset = arcDeg * 0.35; 
+        const randomOffset = (Math.random() * maxOffset * 2) - maxOffset; 
+        
+        const finalRot = currentRotation + rotDiff + (spins * 360) + randomOffset;
+
+        const canvas = document.getElementById('wheelCanvas');
+        canvas.style.transition = 'transform 4.5s cubic-bezier(0.15, 0.85, 0.2, 1.0)';
+        canvas.style.transform = `rotate(${finalRot}deg)`;
+        
+        currentRotation = finalRot; 
+
+        setTimeout(() => {
+            document.getElementById('winner-name').innerText = currentWinner;
+            document.getElementById('winner-modal').style.display = 'flex';
+        }, 4700); 
+    }
+
+    function acceptWinner() {
+        const pool = categories[activeCategoryIndex].pool;
+        const indexToRemove = pool.indexOf(currentWinner);
+        if (indexToRemove > -1) pool.splice(indexToRemove, 1);
+        safeStorage.set('categoriesWheel', JSON.stringify(categories));
+        closeWinnerModal();
+    }
+
+    function skipWinner() { closeWinnerModal(); }
+
+    function closeWinnerModal() {
+        document.getElementById('winner-modal').style.display = 'none';
+        currentWinner = null;
+        isSpinning = false;
+        document.getElementById('spin-btn').disabled = categories[activeCategoryIndex].pool.length === 0;
+        drawWheel(); 
+    }
+
+    // --- Custom Dialogs (Replaces Alert/Confirm) ---
+    function customAlert(msg) {
+        document.getElementById('dialog-msg').innerText = msg;
+        document.getElementById('dialog-buttons').innerHTML = `<button class="btn-accept" onclick="closeDialog()">OK</button>`;
+        document.getElementById('dialog-modal').style.display = 'flex';
+    }
+
+    function customConfirm(msg, onConfirm) {
+        document.getElementById('dialog-msg').innerText = msg;
+        window.pendingConfirm = onConfirm;
+        document.getElementById('dialog-buttons').innerHTML = `
+            <button class="btn-accept" onclick="executeConfirm()">Yes</button>
+            <button class="btn-skip" onclick="closeDialog()">Cancel</button>
+        `;
+        document.getElementById('dialog-modal').style.display = 'flex';
+    }
+
+    function closeDialog() { document.getElementById('dialog-modal').style.display = 'none'; }
+    function executeConfirm() { closeDialog(); if(window.pendingConfirm) window.pendingConfirm(); }
+
+    // --- List Management ---
+    function resetCurrentCategory() {
+        customConfirm(`Refill the pool for "${categories[activeCategoryIndex].name}"?`, () => {
+            categories[activeCategoryIndex].pool = [...masterRoster];
+            safeStorage.set('categoriesWheel', JSON.stringify(categories));
+            document.getElementById('spin-btn').disabled = false;
+            drawWheel();
+        });
+    }
+
+    function openRosterModal() {
+        document.getElementById('roster-textarea').value = masterRoster.join('\n');
+        document.getElementById('roster-modal').style.display = 'flex';
+    }
+
+    function closeRosterModal() {
+        document.getElementById('roster-modal').style.display = 'none';
+    }
+
+    function saveRoster() {
+        const text = document.getElementById('roster-textarea').value;
+        const newRoster = text.split(/[\n,]+/).map(n => n.trim()).filter(n => n !== '');
+        
+        if (newRoster.length === 0) {
+            customAlert("Roster cannot be empty!");
+            return;
+        }
+
+        masterRoster = newRoster;
+        safeStorage.set('masterRosterWheel', JSON.stringify(masterRoster));
+        
+        categories.forEach(cat => cat.pool = [...masterRoster]);
+        safeStorage.set('categoriesWheel', JSON.stringify(categories));
+        
+        closeRosterModal();
+        document.getElementById('spin-btn').disabled = false;
+        drawWheel();
+        customAlert("Roster updated and all categories reset.");
+    }
+    
+    // --- Category Management Modal ---
+    function openCategoriesModal() {
+        document.getElementById('cat-input-0').value = categories[0].name;
+        document.getElementById('cat-input-1').value = categories[1].name;
+        document.getElementById('cat-input-2').value = categories[2].name;
+        document.getElementById('cat-input-3').value = categories[3].name;
+        document.getElementById('categories-modal').style.display = 'flex';
+    }
+
+    function closeCategoriesModal() {
+        document.getElementById('categories-modal').style.display = 'none';
+    }
+
+    function saveCategoriesFromModal() {
+        categories[0].name = document.getElementById('cat-input-0').value.trim() || "Cat 1";
+        categories[1].name = document.getElementById('cat-input-1').value.trim() || "Cat 2";
+        categories[2].name = document.getElementById('cat-input-2').value.trim() || "Cat 3";
+        categories[3].name = document.getElementById('cat-input-3').value.trim() || "Cat 4";
+        
+        safeStorage.set('categoriesWheel', JSON.stringify(categories));
+        updateCategoryUI();
+        closeCategoriesModal();
+    }
+
+    // --- Side Links Modal ---
+    function openLinksModal() {
+        for(let i=0; i<4; i++) {
+            document.getElementById(`link-name-${i}`).value = sideLinks[i].name;
+            document.getElementById(`link-url-${i}`).value = sideLinks[i].url;
+        }
+        document.getElementById('links-modal').style.display = 'flex';
+    }
+
+    function closeLinksModal() {
+        document.getElementById('links-modal').style.display = 'none';
+    }
+
+    function saveLinksFromModal() {
+        for(let i=0; i<4; i++) {
+            sideLinks[i].name = document.getElementById(`link-name-${i}`).value.trim();
+            sideLinks[i].url = document.getElementById(`link-url-${i}`).value.trim();
+        }
+        safeStorage.set('sideLinksWheel', JSON.stringify(sideLinks));
+        renderSideLinks();
+        closeLinksModal();
+    }
+
+    // Boot Up
+    window.onload = init;
+</script>
+</body>
+</html>
